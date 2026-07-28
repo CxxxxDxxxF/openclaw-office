@@ -4,6 +4,7 @@ import type { VisualAgent } from "@/gateway/types";
 import { generatePawnAppearance } from "@/lib/avatar-generator";
 import { STATUS_COLORS, AVATAR } from "@/lib/constants";
 import { useOfficeStore } from "@/store/office-store";
+import { markRafStart, markRafFrame, markRafStop, updateAgentRecord, markMovementTickStart, markMovementTickEnd, markWsMessage } from "@/store/office-diagnostics-deep";
 import { Pawn, type PawnPose, type PawnMotion } from "./Pawn";
 import {
   ThoughtEmote,
@@ -73,35 +74,74 @@ export const AgentAvatar = memo(function AgentAvatar({ agent }: AgentAvatarProps
   const animate = useCallback(
     (time: number) => {
       if (!gRef.current) return;
+      
+      // Mark RAF frame
+      markRafStart();
+      markRafFrame();
+      
       const delta = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0.016;
       lastTimeRef.current = time;
 
+      // Mark movement tick start
+      markMovementTickStart();
       tickMovement(agentIdRef.current, delta);
-
+      
+      // Get updated agent state for diagnostics
       const state = useOfficeStore.getState();
       const a = state.agents.get(agentIdRef.current);
-      if (!a) return;
+      if (a) {
+        // Update agent diagnostic record
+        updateAgentRecord(agentIdRef.current, {
+          name: a.name,
+          position: a.position,
+          movement: a.movement ? {
+            active: true,
+            progress: a.movement.progress,
+            startTime: a.movement.startTime,
+            duration: a.movement.duration,
+            fromZone: a.movement.fromZone,
+            toZone: a.movement.toZone,
+            path: a.movement.path,
+          } : null,
+          zone: a.zone,
+          status: a.status,
+        });
+        
+        // Mark movement tick end with active movers
+        const activeMovers = Array.from(state.agents.values())
+          .filter(ag => ag.movement !== null && ag.movement.progress < 1)
+          .map(ag => ag.id);
+        markMovementTickEnd(activeMovers);
+      }
+
+      // Mark WebSocket message received (activity indicates connectivity)
+      markWsMessage();
+
+      // Get state for bob effect and mirroring
+      const agentState = useOfficeStore.getState();
+      const agentData = agentState.agents.get(agentIdRef.current);
+      if (!agentData) return;
 
       // Walk bob effect
       let bobY = 0;
-      if (a.movement) {
-        const elapsed = (Date.now() - a.movement.startTime) / 1000;
+      if (agentData.movement) {
+        const elapsed = (Date.now() - agentData.movement.startTime) / 1000;
         bobY = Math.sin(elapsed * WALK_BOB_FREQ * Math.PI * 2) * WALK_BOB_AMPLITUDE;
       }
 
       gRef.current.setAttribute(
         "transform",
-        `translate(${a.position.x}, ${a.position.y + bobY})`,
+        `translate(${agentData.position.x}, ${agentData.position.y + bobY})`,
       );
 
       // Face the walking direction (mirror pawn when heading left)
-      const dx = a.position.x - lastXRef.current;
-      lastXRef.current = a.position.x;
+      const dx = agentData.position.x - lastXRef.current;
+      lastXRef.current = agentData.position.x;
       if (pawnRef.current && Math.abs(dx) > 0.05) {
         pawnRef.current.setAttribute("transform", dx < 0 ? "scale(-1, 1)" : "scale(1, 1)");
       }
 
-      if (a.movement) {
+      if (agentData.movement) {
         rafRef.current = requestAnimationFrame(animate);
       }
     },
@@ -115,9 +155,12 @@ export const AgentAvatar = memo(function AgentAvatar({ agent }: AgentAvatarProps
     } else if (pawnRef.current) {
       // Reset mirroring once the walk completes
       pawnRef.current.setAttribute("transform", "scale(1, 1)");
+      // Mark RAF as stopped
+      markRafStop();
     }
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      markRafStop();
     };
   }, [isWalking, animate]);
 

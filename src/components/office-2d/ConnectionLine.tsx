@@ -6,7 +6,16 @@ interface ConnectionLineProps {
   strength: number;
 }
 
+/**
+ * Render collaboration links between agents.
+ * Only visible when VITE_SHOW_MOVEMENT_DEBUG=true in development mode.
+ */
 export function ConnectionLine({ x1, y1, x2, y2, strength }: ConnectionLineProps) {
+  const showDebug = import.meta.env.DEV && import.meta.env.VITE_SHOW_MOVEMENT_DEBUG === "true";
+  
+  if (!showDebug) {
+    return null;
+  }
   const midX = (x1 + x2) / 2;
   const midY = (y1 + y2) / 2;
   const dx = x2 - x1;

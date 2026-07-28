@@ -71,6 +71,8 @@
   },
   "message": {
     "assistant": "Assistant",
+    "copy": "Copy",
+    "copied": "Copied!",
     "hideDetails": "Hide",
     "pin": "Pin",
     "pinned": "Pinned",

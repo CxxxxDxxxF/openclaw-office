@@ -60,6 +60,37 @@ function PinButton({
   );
 }
 
+function CopyButton({
+  content,
+  t,
+}: {
+  content: string;
+  t: (key: string) => string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      className="rounded px-1.5 py-0.5 text-[10px] text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+      title={copied ? t("message.copied") : t("message.copy")}
+    >
+      {copied ? t("message.copied") : t("message.copy")}
+    </button>
+  );
+}
+
 function AssistantIdentity({
   authorName,
   authorAgentId,
@@ -206,6 +237,7 @@ export const MessageBubble = memo(function MessageBubble({
         <div className="min-w-0">
           <div className={`mb-1 flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 ${isUser ? "flex-row-reverse" : ""}`}>
             <span className="font-medium text-gray-500 dark:text-gray-400">{authorName}</span>
+            {!isUser && <CopyButton content={message.content} t={t} />}
             <PinButton isPinned={isPinned} messageId={message.id} onTogglePin={onTogglePin} t={t} />
           </div>
 

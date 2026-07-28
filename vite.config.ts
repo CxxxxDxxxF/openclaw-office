@@ -519,4 +519,29 @@ export default defineConfig({
       },
     },
   },
+
+  // Debug API for diagnostics
+  plugins: [
+    {
+      name: 'debug-diagnostics-api',
+      configureServer(server) {
+        server.middlewares.use('/__debug/diagnostics', async (_req, res) => {
+          try {
+            const diagnostics = await import('./src/store/office-diagnostics-deep.ts');
+            const state = diagnostics.getState();
+            const diagnoses = {};
+            for (const agentId of Object.keys(state.agents)) {
+              diagnoses[agentId] = diagnostics.diagnoseAgent(agentId);
+            }
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ state, diagnoses }, null, 2));
+          } catch (e) {
+            res.setHeader('Content-Type', 'application/json');
+            res.statusCode = 500;
+            res.end(JSON.stringify({ error: String(e) }));
+          }
+        });
+      },
+    },
+  ],
 });

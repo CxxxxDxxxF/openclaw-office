@@ -629,6 +629,15 @@ export const useOfficeStore = create<OfficeStore>()(
     },
 
     processAgentEvent: (event: AgentEventPayload) => {
+      // Track WebSocket event for diagnostics
+      const eventType = `${event.stream}:${event.data.phase || event.data.type || 'unknown'}`;
+      if (typeof window !== "undefined") {
+        import("@/store/office-diagnostics-deep").then(diag => {
+          diag.markWsEvent(eventType, true);
+          diag.markWsMessage();
+        }).catch(() => {});
+      }
+      
       const pendingSubAgentRef: {
         value: { parentId: string; info: SubAgentInfo } | null;
       } = { value: null };
@@ -1070,6 +1079,17 @@ export const useOfficeStore = create<OfficeStore>()(
     },
 
     setConnectionStatus: (status: ConnectionStatus, error?: string) => {
+      // Track connection state for diagnostics
+      if (typeof window !== "undefined") {
+        import("@/store/office-diagnostics-deep").then(diag => {
+          let wsState: "connecting" | "connected" | "disconnected" | "reconnecting" = "disconnected";
+          if (status === "connected") wsState = "connected";
+          else if (status === "connecting") wsState = "connecting";
+          else if (status === "disconnected") wsState = "disconnected";
+          diag.setWsConnectionState(wsState);
+        }).catch(() => {});
+      }
+      
       set((state) => {
         state.connectionStatus = status;
         state.connectionError = error ?? null;

@@ -3,6 +3,17 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { ConsoleLayout } from "@/components/layout/ConsoleLayout";
+import { collectFullDiagnostics, diagnoseAgent, getState, reset } from "@/store/office-diagnostics-deep";
+
+// Expose diagnostics to window for debugging
+if (typeof window !== "undefined") {
+  (window as unknown as { __DIAGNOSTICS__: typeof getState }).__DIAGNOSTICS__ = {
+    get: getState,
+    collect: collectFullDiagnostics,
+    diagnose: diagnoseAgent,
+    reset,
+  };
+}
 import { FloorPlan } from "@/components/office-2d/FloorPlan";
 import { AgentsPage } from "@/components/pages/AgentsPage";
 import { ChannelsPage } from "@/components/pages/ChannelsPage";
@@ -21,6 +32,7 @@ import { useGatewayConnection } from "@/hooks/useGatewayConnection";
 import { useResponsive } from "@/hooks/useResponsive";
 import { useAuthStore } from "@/store/auth-store";
 import { useOfficeStore } from "@/store/office-store";
+import { DiagnosticsPanel } from "@/components/debug/DiagnosticsPanel";
 
 function ThemeSync() {
   const theme = useOfficeStore((s) => s.theme);
@@ -139,6 +151,7 @@ export function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <DiagnosticsPanel />
       </AuthGate>
     </>
   );

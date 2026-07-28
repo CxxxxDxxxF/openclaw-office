@@ -310,12 +310,20 @@ function RoundRug({
   radius: number;
   isDark: boolean;
 }) {
+  const showDebug = import.meta.env.DEV && import.meta.env.VITE_SHOW_MOVEMENT_DEBUG === "true";
+  
+  // Normal rug: subtle solid color, no dashed border
   const fill = isDark ? "#33405c" : "#b7c8de";
   const border = isDark ? "#42536f" : "#9db2cd";
+  
   return (
     <g transform={`translate(${x}, ${y})`} opacity={0.85}>
+      {/* Normal rug decoration - always visible */}
       <circle r={radius} fill={fill} />
-      <circle r={radius - 5} fill="none" stroke={border} strokeWidth={2} strokeDasharray="10 6" />
+      {/* Debug overlay - only when explicitly enabled */}
+      {showDebug && (
+        <circle r={radius - 5} fill="none" stroke={border} strokeWidth={2} strokeDasharray="10 6" />
+      )}
     </g>
   );
 }
